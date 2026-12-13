@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cutout — free background remover, no sign-up</title>
+<meta name="description" content="Remove image backgrounds free, right in your browser. No sign-up, no upload to any server, full-size PNG download.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Cutout">
+<meta property="og:title" content="Cutout — free background remover, no sign-up">
+<meta property="og:description" content="Remove image backgrounds free, right in your browser. Nothing is uploaded.">
+<meta property="og:url" content="https://sauravhhh.com/Cutout/">
+<meta name="theme-color" content="#7c3aed">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--accent:#7c3aed;--accent-dark:#6d28d9;--ink:#1a1a1a;--grey:#777;--line:#e5e5e5;--light:#f6f4fb}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:#fff}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px 40px}
+header{display:flex;align-items:center;gap:10px;padding:18px 0 6px}
+.logo{font-size:28px;font-weight:800;letter-spacing:-.5px}
+.logo span{color:var(--accent)}
+.badge{font-size:12px;font-weight:700;color:var(--accent-dark);border:1.5px solid var(--accent);border-radius:99px;padding:4px 10px}
+h1{font-size:26px;line-height:1.3;margin:16px 0 6px}
+.sub{color:var(--grey);font-size:15px;line-height:1.55;margin-bottom:20px}
+.drop{border:2px dashed #c4b5fd;border-radius:16px;background:var(--light);padding:44px 20px;text-align:center;cursor:pointer}
+.drop.over{border-color:var(--accent);background:#ede9fe}
+.drop .big{font-size:19px;font-weight:800;margin-bottom:6px}
+.drop .small{color:var(--grey);font-size:14px;line-height:1.5}
+.btn{display:block;width:100%;padding:15px;font-size:17px;font-weight:700;border-radius:12px;border:none;cursor:pointer;font-family:inherit;margin-top:14px;background:var(--accent);color:#fff}
+.btn:active{background:var(--accent-dark)}
+.btn.ghost{background:#fff;color:var(--accent);border:1.5px solid var(--accent)}
+.btn:disabled{opacity:.5;cursor:default}
+.stage{display:none;margin-top:6px}
+.stage.on{display:block}
+.compare{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:
+  repeating-conic-gradient(#e8e8e8 0% 25%, #fff 0% 50%) 0 0/24px 24px}
+.compare img{display:block;width:100%;height:auto}
+.compare .after{position:absolute;inset:0}
+.compare .after img{width:100%;height:100%;object-fit:contain}
+.compare input[type=range]{position:absolute;inset:auto 0 10px 0;width:92%;margin:0 4%;accent-color:var(--accent)}
+.tag{position:absolute;top:10px;font-size:11px;font-weight:800;background:rgba(0,0,0,.55);color:#fff;border-radius:99px;padding:3px 9px}
+.tag.l{left:10px}.tag.r{right:10px}
+.progress{display:none;margin-top:18px}
+.progress.on{display:block}
+.bar{height:10px;background:#ede9fe;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .25s}
+.ptext{font-size:14px;color:var(--grey);margin-top:8px;text-align:center}
+.bgrow{display:flex;gap:8px;margin-top:16px;align-items:center;flex-wrap:wrap}
+.bgrow span{font-size:14px;font-weight:700}
+.swatch{width:34px;height:34px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}
+.swatch.sel{border-color:var(--accent);outline:2px solid var(--accent)}
+.swatch.none{background:repeating-conic-gradient(#ddd 0% 25%, #fff 0% 50%) 0 0/12px 12px}
+.err{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:14px;border-radius:12px;padding:12px 14px;margin-top:16px;display:none}
+.err.show{display:block}
+.note{font-size:13px;color:var(--grey);line-height:1.55;background:var(--light);border-radius:12px;padding:12px 14px;margin-top:26px}
+.note b{color:#555}
+footer{text-align:center;font-size:12px;color:#bbb;padding:22px 0 6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">Cut<span>out</span></div>
+    <span class="badge">Free · No sign-up</span>
+  </header>
+
+  <h1>Remove the background.<br>Free, right in your browser.</h1>
+  <p class="sub">Your photo never leaves your phone — the AI runs on your device. Full-size PNG download, no watermark, no credits.</p>
+
+  <div class="drop" id="drop">
+    <div class="big">Tap to choose a photo</div>
+    <div class="small">or drag &amp; drop, or paste (Ctrl+V)<br>JPG, PNG, WebP</div>
+  </div>
+  <input type="file" id="file" accept="image/*" hidden>
+
+  <div class="progress" id="progress">
+    <div class="bar"><i id="barFill"></i></div>
+    <div class="ptext" id="ptext">Preparing…</div>
+  </div>
+
+  <div class="err" id="err"></div>
+
+  <div class="stage" id="stage">
+    <div class="compare" id="compare">
+      <img id="beforeImg" alt="Original photo">
+      <div class="after" id="afterWrap"><img id="afterImg" alt="Background removed"></div>
+      <span class="tag l">Before</span><span class="tag r">After</span>
+      <input type="range" id="slider" min="0" max="100" value="100" aria-label="Before after slider">
+    </div>
+    <div class="bgrow" id="bgrow">
+      <span>Background:</span>
+      <button class="swatch none sel" data-bg="" aria-label="Transparent"></button>
+      <button class="swatch" data-bg="#ffffff" style="background:#fff" aria-label="White"></button>
+      <button class="swatch" data-bg="#000000" style="background:#000" aria-label="Black"></button>
+      <button class="swatch" data-bg="#7c3aed" style="background:#7c3aed" aria-label="Purple"></button>
+      <button class="swatch" data-bg="#0d9488" style="background:#0d9488" aria-label="Teal"></button>
+      <button class="swatch" data-bg="#f59e0b" style="background:#f59e0b" aria-label="Amber"></button>
+      <button class="swatch" data-bg="#38bdf8" style="background:#38bdf8" aria-label="Sky blue"></button>
+    </div>
+    <button class="btn" id="downloadBtn">Download PNG</button>
+    <button class="btn ghost" id="againBtn">Remove another photo</button>
+  </div>
+
+  <div class="note"><b>How it works:</b> the first photo downloads the AI model (about 40 MB) — after that it's cached and works offline. Processing takes a few seconds on most phones. Nothing is uploaded anywhere.</div>
+  <footer>Cutout — free background remover</footer>
+</div>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const drop = $("drop"), fileInput = $("file");
+let resultBlob = null, bgColor = "", origName = "photo";
+
+function showErr(msg){ const e = $("err"); e.textContent = msg; e.classList.add("show"); }
+function hideErr(){ $("err").classList.remove("show"); }
+function setProgress(pct, text){
+  $("progress").classList.add("on");
+  $("barFill").style.width = pct + "%";
+  if (text) $("ptext").textContent = text;
+}
+function hideProgress(){ $("progress").classList.remove("on"); }
+
+drop.addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", () => { if (fileInput.files[0]) process(fileInput.files[0]); });
+["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => {
+  const f = e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) process(f);
+});
+document.addEventListener("paste", e => {
+  const item = [...(e.clipboardData || {}).items || []].find(i => i.type.startsWith("image/"));
+  if (item) process(item.getAsFile());
+});
+
+async function process(file){
+  hideErr();
+  if (!file.type.startsWith("image/")){ showErr("That file is not an image. Choose a JPG, PNG or WebP photo."); return; }
+  origName = (file.name || "photo").replace(/\.[^.]+$/, "");
+  $("beforeImg").src = URL.createObjectURL(file);
+  $("stage").classList.remove("on");
+  drop.style.display = "none";
+  setProgress(2, "Loading AI model… (first time only, about 40 MB)");
+  try {
+    const { removeBackground } = await import("https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm");
+    resultBlob = await removeBackground(file, {
+      progress: (key, current, total) => {
+        if (total > 0){
+          const pct = Math.min(95, Math.round(current / total * 100));
+          setProgress(Math.max(2, pct), key.includes("fetch") || key.includes("download")
+            ? "Downloading AI model… " + pct + "%"
+            : "Removing background…");
+        }
+      }
+    });
+    setProgress(100, "Done");
+    $("afterImg").src = URL.createObjectURL(resultBlob);
+    $("slider").value = 100;
+    applySlider();
+    setBg("");
+    document.querySelectorAll(".swatch").forEach(s => s.classList.toggle("sel", s.dataset.bg === ""));
+    setTimeout(hideProgress, 400);
+    $("stage").classList.add("on");
+  } catch (err) {
+    hideProgress();
+    drop.style.display = "";
+    showErr("Something went wrong while removing the background. Check your internet (the model downloads on first use) and try again.");
+  }
+}
+
+function applySlider(){
+  const v = Number($("slider").value);
+  $("afterWrap").style.clipPath = "inset(0 " + (100 - v) + "% 0 0)";
+}
+$("slider").addEventListener("input", applySlider);
+
+function setBg(color){
+  bgColor = color;
+  $("compare").style.background = color
+    ? color
+    : "repeating-conic-gradient(#e8e8e8 0% 25%, #fff 0% 50%) 0 0/24px 24px";
+}
+$("bgrow").addEventListener("click", e => {
+  const btn = e.target.closest(".swatch");
+  if (!btn) return;
+  document.querySelectorAll(".swatch").forEach(s => s.classList.remove("sel"));
+  btn.classList.add("sel");
+  setBg(btn.dataset.bg);
+});
+
+$("downloadBtn").addEventListener("click", async () => {
+  if (!resultBlob) return;
+  let out = resultBlob;
+  if (bgColor){
+    const bmp = await createImageBitmap(resultBlob);
+    const canvas = document.createElement("canvas");
+    canvas.width = bmp.width; canvas.height = bmp.height;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = bgColor;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bmp, 0, 0);
+    out = await new Promise(r => canvas.toBlob(r, "image/png"));
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(out);
+  a.download = origName + "-cutout.png";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+});
+
+$("againBtn").addEventListener("click", () => {
+  $("stage").classList.remove("on");
+  drop.style.display = "";
+  fileInput.value = "";
+  resultBlob = null;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
