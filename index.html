@@ -67,8 +67,8 @@ footer{text-align:center;font-size:12px;color:#bbb;padding:22px 0 6px}
     <span class="badge">Free · No sign-up</span>
   </header>
 
-  <h1>Remove the background.<br>Free, right in your browser.</h1>
-  <p class="sub">Your photo never leaves your phone — the AI runs on your device. Full-size PNG download, no watermark, no credits.</p>
+  <h1>Remove photo backgrounds.<br>Free, right in your browser.</h1>
+  <p class="sub">Made for person photos — selfies and portraits. Your photo never leaves your phone, the AI runs on your device. Full-size PNG, no watermark, no credits.</p>
 
   <div class="drop" id="drop">
     <div class="big">Tap to choose a photo</div>
@@ -104,7 +104,7 @@ footer{text-align:center;font-size:12px;color:#bbb;padding:22px 0 6px}
     <button class="btn ghost" id="againBtn">Remove another photo</button>
   </div>
 
-  <div class="note"><b>How it works:</b> the first photo downloads the AI model (about 40 MB) — after that it's cached and works offline. Processing takes a few seconds on most phones. Nothing is uploaded anywhere.</div>
+  <div class="note"><b>How it works:</b> the first photo downloads a small AI model (about 1.5 MB) — after that it's cached and works offline. Best for person photos. Nothing is uploaded anywhere.</div>
   <footer>Cutout — free background remover</footer>
 </div>
 
@@ -135,6 +135,59 @@ document.addEventListener("paste", e => {
   if (item) process(item.getAsFile());
 });
 
+
+let segmenterPromise = null;
+function loadSegmenter(){
+  if (segmenterPromise) return segmenterPromise;
+  segmenterPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js";
+    script.onload = () => {
+      const seg = new SelfieSegmentation({
+        locateFile: f => "https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/" + f
+      });
+      seg.setOptions({ modelSelection: 1 });
+      resolve(seg);
+    };
+    script.onerror = reject;
+    document.head.appendChild(script);
+  });
+  return segmenterPromise;
+}
+
+async function removePersonBackground(file){
+  const seg = await loadSegmenter();
+  setProgress(45, "Removing background…");
+  const bmp = await createImageBitmap(file);
+  const mask = await new Promise((resolve, reject) => {
+    seg.onResults(r => resolve(r.segmentationMask));
+    seg.send({ image: bmp }).catch(reject);
+  });
+  setProgress(80, "Cleaning edges…");
+  const w = bmp.width, hgt = bmp.height;
+  // Refine mask alpha: push soft values to a cleaner cut
+  const maskCanvas = document.createElement("canvas");
+  maskCanvas.width = w; maskCanvas.height = hgt;
+  const mctx = maskCanvas.getContext("2d");
+  mctx.drawImage(mask, 0, 0, w, hgt);
+  const data = mctx.getImageData(0, 0, w, hgt);
+  const px = data.data;
+  for (let i = 0; i < px.length; i += 4){
+    let a = px[i + 3] / 255;
+    a = Math.min(1, Math.max(0, (a - 0.32) / 0.36));
+    px[i] = px[i + 1] = px[i + 2] = 255;
+    px[i + 3] = Math.round(a * 255);
+  }
+  mctx.putImageData(data, 0, 0);
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = hgt;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(maskCanvas, 0, 0);
+  ctx.globalCompositeOperation = "source-in";
+  ctx.drawImage(bmp, 0, 0);
+  return await new Promise(r => canvas.toBlob(r, "image/png"));
+}
+
 async function process(file){
   hideErr();
   if (!file.type.startsWith("image/")){ showErr("That file is not an image. Choose a JPG, PNG or WebP photo."); return; }
@@ -142,19 +195,9 @@ async function process(file){
   $("beforeImg").src = URL.createObjectURL(file);
   $("stage").classList.remove("on");
   drop.style.display = "none";
-  setProgress(2, "Loading AI model… (first time only, about 40 MB)");
+  setProgress(10, "Loading AI model… (first time only, about 1.5 MB)");
   try {
-    const { removeBackground } = await import("https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm");
-    resultBlob = await removeBackground(file, {
-      progress: (key, current, total) => {
-        if (total > 0){
-          const pct = Math.min(95, Math.round(current / total * 100));
-          setProgress(Math.max(2, pct), key.includes("fetch") || key.includes("download")
-            ? "Downloading AI model… " + pct + "%"
-            : "Removing background…");
-        }
-      }
-    });
+    resultBlob = await removePersonBackground(file);
     setProgress(100, "Done");
     $("afterImg").src = URL.createObjectURL(resultBlob);
     $("slider").value = 100;
